@@ -44,7 +44,7 @@ cd codon-demand-marrow
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[cluster,dev]"
 
-codon-demand fetch        # ~1.3 GB, eight files, once
+codon-demand fetch        # eight files, once; it reports each size as it goes
 codon-demand run          # full pipeline; figures/ and tables/ appear
 ```
 
@@ -88,7 +88,7 @@ that stops the run.
 | Reading frame off by one | Produces a complete, plausible codon table | Translate β-actin and compare to the known protein; recount one codon by hand; count in-frame stops (`reference/codon_counts.py`) |
 | Gene symbols not matching Ensembl | Unmatched genes drop out; demand is computed from the rest | Match rate measured and compared to a floor; the run stops below it (`reference/gene_map.py`) |
 | A cell type missing from the group lists | It vanishes from the headline comparison | Every type above the size cut-off must be named and grouped exactly once (`cells/types.py`) |
-| A truncated download | The file exists and parses, with fewer genes | Size checked against the expected size on every fetch (`io/sources.py`) |
+| A truncated download | The file exists and parses, with fewer genes | Bytes received checked against the server's own `Content-Length`, plus a floor that catches an HTML error page served as success (`io/sources.py`) |
 
 Compositional data gets its own guard: codon shares sum to 1, so differences are
 taken after a centred log-ratio transform, never by subtraction, and a zero
@@ -173,10 +173,10 @@ mispair codons with dwell times and still produce numbers.
 ## Tests
 
 ```bash
-pytest                       # 211 passed, 2 skipped, about three seconds
+pytest                       # 237 passed, 2 skipped, about three seconds
 pytest --cov=codon_demand    # 100% on analysis/ and the codon axis
 
-# 225 with the optional packages present: two files skip by default.
+# 251 with the optional packages present: two files skip by default.
 #   tests/test_embed_stage.py          needs the `cluster` extra
 #   tests/test_scprep_equivalence.py   needs `pip install --no-deps scprep decorator`
 # Neither is required to pass, so the default install is not weakened by them.
@@ -185,7 +185,7 @@ pytest --cov=codon_demand    # 100% on analysis/ and the codon axis
 Coverage is uneven on purpose. Everything that computes a reported number —
 `analysis/`, `reference/genetic_code.py`, `cells/types.py`, `cells/abundance.py`
 — is at 100%. The loaders, the downloader and the stage orchestration are lower,
-because exercising them means the real 1.3 GB of inputs; they are checked by
+because exercising them means the real inputs; they are checked by
 running the pipeline, not by the suite.
 
 The suite is built around three ideas.
@@ -225,8 +225,12 @@ each cell type, which is the reason fixed cut-offs are used.
   module carries a default the config does not set.
 - `codon-demand tables` writes every number the report quotes to `tables/`,
   with scalars in `summary.json`, so a sentence can be checked against a file.
-- Input files are verified by size on every fetch; `Source.sha256` takes a
-  checksum once one is recorded for a release.
+- A download is verified against the server's `Content-Length`, never against a
+  size written into the code: an earlier version carried hand-estimated sizes
+  and rejected a complete archive as truncated. Each file's real size is
+  recorded in `data/sizes.json` on the first clean fetch, so later runs compare
+  against a measured number. `Source.sha256` pins a file outright once a release
+  records one.
 
 ---
 
