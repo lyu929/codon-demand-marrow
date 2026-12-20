@@ -1,0 +1,89 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codon-demand-marrow"
+version = "1.0.0"
+description = "Codon demand and translation cost across mouse bone marrow cell types"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Haolin Lyu" }]
+keywords = [
+    "single-cell",
+    "RNA-seq",
+    "codon usage",
+    "ribosome profiling",
+    "translation",
+    "bioinformatics",
+]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Programming Language :: Python :: 3",
+]
+
+dependencies = [
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "scipy>=1.10",
+    "scikit-learn>=1.3",
+    "matplotlib>=3.7",
+    "pyyaml>=6.0",
+    "openpyxl>=3.1",
+]
+
+[project.optional-dependencies]
+# The clustering stage only. Kept separate so the analysis and its tests
+# install without them -- useful on a machine where phenograph will not build.
+# scprep is deliberately absent: see cells/embed.py and
+# tests/test_scprep_equivalence.py.
+cluster = [
+    "umap-learn>=0.5",
+    "phenograph>=1.5",
+]
+dev = [
+    "pytest>=7.4",
+    "pytest-cov>=4.1",
+    "ruff>=0.5",
+]
+
+[project.scripts]
+codon-demand = "codon_demand.cli:main"
+
+[project.urls]
+Repository = "https://github.com/lyu929/codon-demand-marrow"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q --strict-markers"
+filterwarnings = [
+    "error::DeprecationWarning:codon_demand.*",
+]
+
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM", "RET", "ARG"]
+ignore = [
+    "E501",    # line length is handled by the formatter
+    "B905",    # zip(strict=) is 3.10+, and the pairs here are length-checked
+    "C408",    # dict(s=3, lw=0) reads better than a literal for plot kwargs
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests re-implement notebook formulas on purpose and shadow names in fixtures.
+"tests/*" = ["ARG001", "SIM117"]
+
+[tool.coverage.run]
+source = ["codon_demand"]
+omit = ["*/figures/*", "*/cli.py"]

@@ -1,0 +1,28 @@
+# Input data and generated output: large, reproducible, never committed.
+# Leading slashes anchor these to the repository root, so they do not also
+# match the source package src/codon_demand/figures/.
+/data/
+/artifacts/
+/figures/
+/tables/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Tooling
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store

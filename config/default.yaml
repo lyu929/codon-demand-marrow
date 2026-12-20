@@ -1,0 +1,140 @@
+# Configuration for the bone marrow analysis as reported.
+#
+# Every number the analysis depends on is here, so a run is described by this
+# file plus the code version. Change a value and the affected pipeline stages
+# invalidate their cache automatically; change code and pass --force-from.
+
+paths:
+  data: data
+  artifacts: artifacts
+  figures: figures
+  tables: tables
+
+cell_qc:
+  tissue: Marrow
+  counts_member: FACS/Marrow-counts.csv
+  # Fixed cut-offs rather than percentiles: a percentile rule removes an uneven
+  # share of each cell type, and cell type is what this analysis compares.
+  min_genes_per_cell: 500
+  min_reads_per_cell: 50000
+  min_cells_per_gene: 10
+  spike_in_prefix: "ERCC-"
+  # Rn45s is the rRNA precursor, not an mRNA, but is ~20% of reads.
+  exclude_genes: [Rn45s]
+  # Kept only to reproduce the homework filter as a sensitivity variant.
+  percentile_range: [20.0, 90.0]
+
+embedding:
+  n_variable_genes: 2000
+  n_mean_bins: 20
+  n_components: 30
+  umap_neighbors: 30
+  umap_min_dist: 0.5
+  cluster_k: 30
+
+reference:
+  ensembl_release: 110
+  # A failed symbol match drops a gene silently; fail the run instead.
+  min_match_rate: 0.85
+  extra_synonyms:
+    # MGI does not list beta-globin under the spelling the matrix uses.
+    Beta-s: Hbb-bs
+  frame_check_gene: Actb
+  frame_check_protein: MDDDIAALVVDNGSGMCKAG
+  frame_check_codon: GCC
+  max_inner_stop_fraction: 0.01
+  trna_member: mm39-tRNAs.fa
+
+statistics:
+  seed: 0
+  n_shuffles: 1000
+  n_bootstrap: 1000
+  min_cells_per_profile: 10
+  min_cells_per_type: 50
+  genes_removed: [0, 50, 100]
+  genes_removed_sweep: [0, 1, 2, 5, 10, 20, 50, 100, 200, 500]
+  min_cells_sweep: [50, 250, 1000]
+
+dwell:
+  # Fed mice, no cycloheximide: CHX freezes elongating ribosomes and distorts
+  # the quantity being measured. A site, where the codon is decoded.
+  experiment: Liver_Gobet_AL_NOCHX_DT
+  site: A
+
+cell_types:
+  # Published ontology label -> short name used in every figure and table.
+  short_names:
+    granulocyte: Granulocyte
+    granulocytopoietic cell: Gran. precursor
+    monocyte: Monocyte
+    macrophage: '"Macrophage"*'
+    naive B cell: Naive B
+    immature B cell: Immature B
+    precursor B cell: Pre-B
+    late pro-B cell: Late pro-B
+    immature T cell: Immature T
+    Slamf1-negative multipotent progenitor cell: MPP Slamf1-
+    Slamf1-positive multipotent progenitor cell: MPP Slamf1+
+    hematopoietic precursor cell: Hem. precursor
+    common lymphoid progenitor: CLP
+    granulocyte monocyte progenitor cell: GMP
+    megakaryocyte-erythroid progenitor cell: MEP
+
+  # Developmental groups. Order matters: it sets the row order in figure 3 and
+  # the rules drawn between groups.
+  groups:
+    progenitor: [MPP Slamf1+, MPP Slamf1-, Hem. precursor, CLP, GMP, MEP]
+    precursor: [Late pro-B, Pre-B, Gran. precursor]
+    mature: [Immature B, Naive B, Immature T, Monocyte, '"Macrophage"*', Granulocyte]
+
+  # The headline comparison.
+  slow_group: progenitor
+  fast_group: mature
+
+  # Types whose speed rank is suspected of resting on a few abundant genes.
+  watch_types: [Granulocyte, Gran. precursor]
+
+  marker_genes:
+    # progenitors and cycling
+    [Cd34, Kit, Gata2, Gata1, Mpo, Mki67,
+     # B lineage
+     Vpreb3, Rag1, Cd79a, Ms4a1, H2-Aa, Fcer2a,
+     # T cells
+     Cd3e, Lck,
+     # monocytes and macrophages
+     Ccr2, F13a1, Csf1r, Emr1,
+     # plasmacytoid dendritic cells
+     Siglech, Tcf4,
+     # granulocytes
+     Ltf, Camp, S100a8, Retnlg]
+
+  proliferation_genes:
+    [Mki67, Top2a, Birc5, Cdk1, Ccnb1, Ccnb2, Aurkb, Tpx2, Cenpa, Ube2c]
+
+  # Row order for figure 2: developmental order within each lineage.
+  figure_row_order:
+    [MPP Slamf1+, MPP Slamf1-, Hem. precursor, CLP, GMP, MEP,
+     Late pro-B, Pre-B, Immature B, Naive B, Immature T,
+     Monocyte, '"Macrophage"*', Gran. precursor, Granulocyte]
+
+  colors:
+    MPP Slamf1+: "#08306B"
+    MPP Slamf1-: "#2171B5"
+    Hem. precursor: "#6BAED6"
+    CLP: "#00A6A6"
+    GMP: "#5E4FA2"
+    MEP: "#1B2A49"
+    Late pro-B: "#B2479B"
+    Pre-B: "#DE77AE"
+    Gran. precursor: "#8C6D31"
+    Immature B: "#F4A582"
+    Naive B: "#D6604D"
+    Immature T: "#4D4D4D"
+    Monocyte: "#E6AB02"
+    '"Macrophage"*': "#B15928"
+    Granulocyte: "#FDBF6F"
+
+  group_colors:
+    progenitor: "#2166AC"
+    precursor: "#7B5EA7"
+    mature: "#A85A10"

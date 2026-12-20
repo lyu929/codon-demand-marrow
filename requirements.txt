@@ -1,0 +1,14 @@
+# Runtime dependencies. Install the package instead (`pip install -e .`);
+# this file exists for environments that want a plain pip install.
+numpy>=1.24
+pandas>=2.0
+scipy>=1.10
+scikit-learn>=1.3
+matplotlib>=3.7
+pyyaml>=6.0
+openpyxl>=3.1
+
+# Clustering stage only (the `cluster` extra). scprep is deliberately absent:
+# see src/codon_demand/cells/embed.py.
+umap-learn>=0.5
+phenograph>=1.5
