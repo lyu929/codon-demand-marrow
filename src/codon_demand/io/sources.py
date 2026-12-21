@@ -58,6 +58,15 @@ SIZES_FILE = "sizes.json"
 #: Read size for streaming a download.
 CHUNK_BYTES = 1 << 20
 
+#: Sent with every request. urllib's default is ``Python-urllib/3.x``, which
+#: some hosts refuse outright -- GtRNAdb answers it with 403. This names the
+#: tool and where to complain about it rather than impersonating a browser,
+#: which is what a well-behaved scripted download should do.
+USER_AGENT = (
+    "codon-demand-marrow/1.0.0 "
+    "(+https://github.com/lyu929/codon-demand-marrow; academic data fetch)"
+)
+
 
 @dataclass(frozen=True)
 class Source:
@@ -69,6 +78,18 @@ class Source:
     description: str
     #: Optional sha256, for pinning a file once a release records one.
     sha256: str | None = None
+    #: Human-facing download page, quoted when the direct URL is refused. A
+    #: host that blocks scripted downloads still serves a browser, so naming
+    #: the page and the destination turns a dead end into one manual step.
+    page: str | None = None
+
+    def manual_instructions(self, data_dir: Path) -> str:
+        """What to do by hand when this source cannot be fetched."""
+        where = self.page or self.url
+        return (
+            f"Download {self.description} from {where} "
+            f"and save it as {self.path(data_dir)}"
+        )
 
     def path(self, data_dir: Path) -> Path:
         return data_dir / self.relative_path
@@ -118,12 +139,14 @@ SOURCES: dict[str, Source] = {
             relative_path="gobet/pnas.1918145117.sd01.xlsx",
             url=_PMC + "pnas.1918145117.sd01.xlsx",
             description="Gobet et al. 2020 Dataset S1, ribosome dwell times",
+            page="https://pmc.ncbi.nlm.nih.gov/articles/PMC7196831/",
         ),
         Source(
             key="trna",
             relative_path="gtrnadb/mm39-tRNAs.tar.gz",
             url=_GTRNADB + "mm39-tRNAs.tar.gz",
             description="GtRNAdb mouse tRNA genes, for tAI",
+            page="https://gtrnadb.ucsc.edu/genomes/eukaryota/Mmusc39/",
         ),
     ]
 }
@@ -224,7 +247,8 @@ def download(source: Source, path: Path) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_suffix(path.suffix + ".part")
 
-    with urllib.request.urlopen(source.url) as response:
+    request = urllib.request.Request(source.url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request) as response:
         header = response.headers.get("Content-Length")
         promised = int(header) if header and header.isdigit() else None
         if promised:
@@ -295,8 +319,9 @@ def fetch_all(data_dir: Path, force: bool = False) -> dict[str, Path]:
                 )
             paths[key] = path
         except Exception as error:  # noqa: BLE001 - every failure is reported below
-            failures[key] = str(error)
+            failures[key] = f"{error}\n    {source.manual_instructions(data_dir)}"
             logger.error("failed   %-46s %s", source.relative_path, error)
+            logger.error("         %s", source.manual_instructions(data_dir))
 
     if failures:
         lines = "\n".join(f"  {key}: {message}" for key, message in failures.items())

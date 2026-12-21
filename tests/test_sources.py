@@ -56,8 +56,15 @@ class FakeResponse:
         return chunk
 
 
-def fake_urlopen(body: bytes, content_length: str | None):
-    def opener(url, *args, **kwargs):
+def requested_url(request) -> str:
+    """The URL behind what download() passes to urlopen (a Request)."""
+    return getattr(request, "full_url", request)
+
+
+def fake_urlopen(body: bytes, content_length: str | None, seen: list | None = None):
+    def opener(request, *args, **kwargs):
+        if seen is not None:
+            seen.append(request)
         return FakeResponse(body, content_length)
 
     return opener
@@ -288,8 +295,8 @@ def test_one_failure_does_not_stop_the_other_downloads(monkeypatch, tmp_path):
     body = b"x" * BIG_ENOUGH
     failed_for = "Mus_musculus.GRCm39.cds.all.fa.gz"
 
-    def opener(url, *args, **kwargs):
-        if failed_for in url:
+    def opener(request, *args, **kwargs):
+        if failed_for in requested_url(request):
             raise OSError("host unreachable")
         return FakeResponse(body, str(len(body)))
 
@@ -304,7 +311,7 @@ def test_one_failure_does_not_stop_the_other_downloads(monkeypatch, tmp_path):
 
 
 def test_the_failure_message_names_every_broken_input(monkeypatch, tmp_path):
-    def opener(url, *args, **kwargs):
+    def opener(request, *args, **kwargs):
         raise OSError("host unreachable")
 
     monkeypatch.setattr(sources.urllib.request, "urlopen", opener)
@@ -332,8 +339,8 @@ def test_a_second_fetch_reuses_what_is_there(monkeypatch, tmp_path):
     body = b"x" * BIG_ENOUGH
     calls: list[str] = []
 
-    def opener(url, *args, **kwargs):
-        calls.append(url)
+    def opener(request, *args, **kwargs):
+        calls.append(requested_url(request))
         return FakeResponse(body, str(len(body)))
 
     monkeypatch.setattr(sources.urllib.request, "urlopen", opener)
@@ -348,8 +355,8 @@ def test_force_re_downloads_everything(monkeypatch, tmp_path):
     body = b"x" * BIG_ENOUGH
     calls: list[str] = []
 
-    def opener(url, *args, **kwargs):
-        calls.append(url)
+    def opener(request, *args, **kwargs):
+        calls.append(requested_url(request))
         return FakeResponse(body, str(len(body)))
 
     monkeypatch.setattr(sources.urllib.request, "urlopen", opener)
@@ -357,3 +364,67 @@ def test_force_re_downloads_everything(monkeypatch, tmp_path):
     fetch_all(tmp_path)
     fetch_all(tmp_path, force=True)
     assert len(calls) == 16
+
+
+# --------------------------------------------------------------------------
+# Request headers and the manual fallback
+# --------------------------------------------------------------------------
+
+
+def test_a_descriptive_user_agent_is_sent(monkeypatch, tmp_path, source):
+    """urllib's default is refused by some hosts; GtRNAdb answers it with 403."""
+    body = b"x" * BIG_ENOUGH
+    seen: list = []
+    monkeypatch.setattr(
+        sources.urllib.request, "urlopen", fake_urlopen(body, str(len(body)), seen)
+    )
+
+    download(source, tmp_path / source.relative_path)
+
+    assert len(seen) == 1
+    sent = seen[0].get_header("User-agent")
+    assert sent == sources.USER_AGENT
+    assert "Python-urllib" not in sent
+
+
+def test_the_user_agent_names_the_project_rather_than_a_browser():
+    # Identifying the tool is the polite form; pretending to be Chrome is not.
+    assert "codon-demand-marrow" in sources.USER_AGENT
+    assert "Mozilla" not in sources.USER_AGENT
+
+
+def test_manual_instructions_name_the_page_and_the_destination(tmp_path):
+    trna = SOURCES["trna"]
+    instructions = trna.manual_instructions(tmp_path)
+    assert trna.page is not None
+    assert trna.page in instructions
+    assert str(trna.path(tmp_path)) in instructions
+
+
+def test_manual_instructions_fall_back_to_the_direct_url(tmp_path, source):
+    assert source.page is None
+    assert source.url in source.manual_instructions(tmp_path)
+
+
+def test_a_refused_download_is_reported_with_what_to_do(monkeypatch, tmp_path):
+    """A 403 must end in instructions, not just a status code."""
+    import urllib.error
+
+    body = b"x" * BIG_ENOUGH
+    refused = SOURCES["trna"].relative_path
+
+    def opener(request, *args, **kwargs):
+        if refused.split("/")[-1] in requested_url(request):
+            raise urllib.error.HTTPError(
+                requested_url(request), 403, "Forbidden", {}, None
+            )
+        return FakeResponse(body, str(len(body)))
+
+    monkeypatch.setattr(sources.urllib.request, "urlopen", opener)
+
+    with pytest.raises(ValueError) as failure:
+        fetch_all(tmp_path)
+    message = str(failure.value)
+    assert "403" in message
+    assert SOURCES["trna"].page in message
+    assert str(SOURCES["trna"].path(tmp_path)) in message

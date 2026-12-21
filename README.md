@@ -89,6 +89,7 @@ that stops the run.
 | Gene symbols not matching Ensembl | Unmatched genes drop out; demand is computed from the rest | Match rate measured and compared to a floor; the run stops below it (`reference/gene_map.py`) |
 | A cell type missing from the group lists | It vanishes from the headline comparison | Every type above the size cut-off must be named and grouped exactly once (`cells/types.py`) |
 | A truncated download | The file exists and parses, with fewer genes | Bytes received checked against the server's own `Content-Length`, plus a floor that catches an HTML error page served as success (`io/sources.py`) |
+| A host that refuses scripted downloads | One missing input blocks a stage much later | A descriptive `User-Agent` (urllib's default draws a 403 from GtRNAdb), and a refused fetch ends in instructions naming the download page and the destination path (`io/sources.py`) |
 
 Compositional data gets its own guard: codon shares sum to 1, so differences are
 taken after a centred log-ratio transform, never by subtraction, and a zero
@@ -173,10 +174,10 @@ mispair codons with dwell times and still produce numbers.
 ## Tests
 
 ```bash
-pytest                       # 237 passed, 2 skipped, about three seconds
+pytest                       # 242 passed, 2 skipped, about three seconds
 pytest --cov=codon_demand    # 100% on analysis/ and the codon axis
 
-# 251 with the optional packages present: two files skip by default.
+# 256 with the optional packages present: two files skip by default.
 #   tests/test_embed_stage.py          needs the `cluster` extra
 #   tests/test_scprep_equivalence.py   needs `pip install --no-deps scprep decorator`
 # Neither is required to pass, so the default install is not weakened by them.
